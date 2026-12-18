@@ -1,5 +1,6 @@
 """Build a reproducible user zip from an explicit, inspected set of bytes."""
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -18,8 +19,12 @@ RUNTIME = (
     "prototype/library.py", "prototype/provider.py", "prototype/server.py",
 )
 
-# The source distribution never includes a local starter catalog, even when present.
-FILES = (*DOCS, *RUNTIME)
+# No globbing in data/, old art directories or the checkout. Only accept the
+# ten named public images and require them to match the reviewed manifest.
+CATALOG = "prototype/examples/catalog.json"
+EXAMPLES = {f"starter-{role}-0{i}": kind for role, kind in
+            (("look", "garment"), ("model", "model")) for i in range(1, 6)}
+FILES = (*DOCS, *RUNTIME, "prototype/photo_presets.json", CATALOG)
 
 # Never print a match: CI logs are public.
 _SECRET = re.compile(
@@ -41,7 +46,7 @@ def _check_link(path):
         raise ValueError("发布路径不能是链接：" + path.name)
 
 
-def _read(name):
+def _read(name, *, image_digest=None):
     # Do not walk the checkout. In particular, never descend into data/ or .git/.
     path = ROOT
     for part in name.split("/"):
@@ -50,6 +55,11 @@ def _read(name):
     if not path.is_file() or path.stat().st_nlink != 1:
         raise ValueError("缺少文件或不是独立普通文件：" + name)
     content = path.read_bytes()
+    if image_digest is not None:
+        if (not content.startswith(b"\xff\xd8\xff") or not content.endswith(b"\xff\xd9")
+                or len(content) > 8_000_000 or sha256(content).hexdigest() != image_digest):
+            raise ValueError("内置图片未通过校验：" + name)
+        return content
     if name.endswith((".py", ".sh", ".json", ".md", ".js", ".css", ".html")):
         content = content.replace(b"\r\n", b"\n")
     text = content.decode("utf-8")
@@ -63,7 +73,19 @@ def _read(name):
 
 
 def snapshot():
-    return {name: _read(name) for name in FILES}
+    source = {name: _read(name) for name in FILES}
+    entries = json.loads(source[CATALOG])
+    if len(entries) != len(EXAMPLES) or {e["id"]: e["kind"] for e in entries} != EXAMPLES:
+        raise ValueError("内置清单应包含五张模特和五套服装")
+    if len({item["sha256"] for item in entries}) != len(entries):
+        raise ValueError("内置图片存在重复")
+    for item in entries:
+        if item["format"] != "jpg" or not item["sha256"] or (
+                item["kind"] == "model" and item.get("textOnly") is not False):
+            raise ValueError("内置款式和模特必须使用参考图")
+        name = "prototype/examples/" + item["id"] + ".jpg"
+        source[name] = _read(name, image_digest=item["sha256"])
+    return source
 
 
 def _mode(name):

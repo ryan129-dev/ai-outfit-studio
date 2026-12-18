@@ -1,4 +1,4 @@
-"""Portable local wardrobe. A local starter catalog is optional. Edits live under data/."""
+"""Portable local wardrobe. Bundled examples are read-only. Edits live under data/."""
 import base64
 import json
 import os
@@ -9,7 +9,7 @@ import tempfile
 import threading
 import time
 
-_STARTER = Path(__file__).with_name("starter")
+_STARTER = Path(__file__).with_name("examples")
 _ID = re.compile(r"[A-Za-z0-9_-]{1,96}")
 _COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 _LINK = re.compile(r"/api/library/image/[A-Za-z0-9_-]{1,128}")
@@ -113,8 +113,16 @@ def _row(key, meta, text_only=False):
                 samples=_samples(meta.get("samples")))
 
 
+def _sample_path(key, item):
+    # Older local illustration kits use PNG icons for text-only models.
+    ext = item.get("format", "png")
+    if ext not in _MIMES:
+        raise ValueError("示例格式无效")
+    return _safe(_STARTER / (key + "." + ext))
+
+
 def _builtin():
-    # A clean checkout has no sample art. Never require it to open a personal library.
+    # A missing example should never block the user's own closet.
     manifest = _STARTER / "catalog.json"
     if _STARTER.is_symlink() or manifest.is_symlink() or not manifest.is_file():
         return {}
@@ -123,7 +131,7 @@ def _builtin():
         result = {}
         for row in rows:
             key = _id(row["id"])
-            path = _STARTER / (key + ".png")
+            path = _sample_path(key, row)
             if key.startswith("starter-") and not path.is_symlink() and path.is_file():
                 result[key] = row
         return result
@@ -151,8 +159,8 @@ def _entry(base, key, builtins):
             raise FileNotFoundError
         item = builtins[key]
         row = _row(key, {**item, **{k: v for k, v in patch.items() if k in _EDITABLE}},
-                   text_only=item["kind"] == "model")
-        return row, _STARTER / (key + ".png")
+                   text_only=item["kind"] == "model" and item.get("textOnly") is not False)
+        return row, _sample_path(key, item)
     meta = _read(folder / "item.json")
     if meta.get("kind") == "model" and meta.get("textOnly") is True:
         return _row(key, meta, text_only=True), None

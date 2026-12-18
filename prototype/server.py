@@ -108,7 +108,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/account/status':
             return self.send(200, provider.status())
         if path == '/api/catalog':
-            return self.send(200, {**catalog.list_items(data), 'styles': jobs.styles()})
+            return self.send(200, {**catalog.list_items(data), 'styles': jobs.styles(),
+                                   'presets': jobs.photo_presets()})
         if path == '/api/library':
             return self.send(200, {'items': library.list_items(data)})
         if path == '/api/jobs':

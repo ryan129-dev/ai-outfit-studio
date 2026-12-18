@@ -1,6 +1,6 @@
 # 素材与依赖
 
-- 仓库和发行包不提供服装、人像或作品素材。用户自行导入的本机素材及其授权由用户管理。
+- 仓库和发行包内的 `prototype/examples/` 收录 5 张 AI 模特示例和 5 套 AI 服装平铺示例，供本项目试穿使用。用户自行导入的本机素材及其授权由用户管理。
 - 生图通过单独安装的 [OpenAI Codex CLI](https://github.com/openai/codex) 完成。该工具和在线服务遵循各自的许可与服务条款。
 - 旧版界面使用过 Anime.js，本版本已移除该运行依赖。
 - 历史穿搭来源：https://ai-costume-gallery.pages.dev/ 。姿势原图：https://ai-pose-gallery.pages.dev/ ；中文索引：https://github.com/anhao/ai-pose-gallery-zh 。

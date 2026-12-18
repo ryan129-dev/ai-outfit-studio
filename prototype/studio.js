@@ -16,7 +16,6 @@
       '<path d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11H2V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.6"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
     auto: '<path d="M4 8h16l-4-4M20 16H4l4 4"/>',
-    edit: '<path d="M3 6h5m4 0h9M3 12h12m4 0h2M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
     spark:
       '<path d="M9.5 4C11 11 12 12 18 13c-6 1.5-7 2.5-8.5 9C8 15.5 7 14.5 1 13c6-1.4 7-2.5 8.5-9Z"/><path d="M18 1v7M14.5 4.5h7"/>',
     image:
@@ -25,9 +24,7 @@
     shield:
       '<path d="M12 2a21 21 0 0 0 9 4v5c0 5-4.5 9-9 11-4.5-2-9-6-9-11V6a21 21 0 0 0 9-4Z"/><path d="m8 12 3 3 5-6"/>',
     person: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2c0-3.3 3.6-5 8-5s8 1.7 8 5v2"/>',
-    book: '<path d="M6 4h12v17l-6-4-6 4Z"/>',
     clothes: '<path d="m8 3-6 4 3 5 2-1v10h10V11l2 1 3-5-6-4a4 4 0 0 1-8 0Z"/>',
-    wand: '<path d="M3 18 16 5l3 3L6 21l-3-3Zm9-9 3 3M6 2v5M3.5 4.5h5M19 14v6m-3-3h6"/>',
   };
   const icon = (key, size = 16, filled = false) =>
     '<svg width="' +
@@ -69,30 +66,6 @@
   const pad = (n) => String(n).padStart(2, '0');
   const check = '<span class="check">' + icon('check', 13) + '</span>';
   const family = ['全部', '日常', '优雅', '秋冬', '收藏'];
-  const groups = ['姿势', '场景', '摄影风格', '构图'];
-  const choices = [
-    ['自然站立', '回头看镜头', '倚窗站立', '正面站立', '抬手侧身', '低头侧身', '侧身回眸', '慢步向前'],
-    [
-      '落地窗边',
-      '暖色室内',
-      '夜色街头',
-      '绿荫树下',
-      '庭院回廊',
-      '暖色影棚',
-      '旧城书店',
-      '初雪街角',
-      '城市街头',
-    ],
-    ['自然随拍', '柔光写真', '夜景人像', '复古胶片', '时装画报'],
-    ['全身', '大半身', '半身'],
-  ];
-  const altDefaults = {
-    3: ['慢步向前', '旧城书店', '复古胶片', '全身'],
-    5: ['自然站立', '初雪街角', '柔光写真', '全身'],
-    6: ['回头看镜头', '暖色影棚', '时装画报', '全身'],
-    8: ['正面站立', '城市街头', '复古胶片', '全身'],
-    10: ['慢步向前', '初雪街角', '自然随拍', '全身'],
-  };
   const colors = [
     '#d0ced0',
     '#d5d4d6',
@@ -112,6 +85,7 @@
     accountLabel = $('#account-label');
   let items = [],
     people = [],
+    presets = [],
     photos = [],
     tasks = [],
     account = {},
@@ -129,10 +103,8 @@
     look: '',
     model: '',
     pinned: false,
-    custom: false,
-    params: null,
-    notes: '',
     mode: 'photo',
+    presetId: '',
     photo: null,
     back: 'desk',
     workTab: '全部',
@@ -142,6 +114,7 @@
   const one = (arr, id) => arr.find((o) => o.id === id);
   const garment = () => one(items, state.look);
   const person = () => one(people, state.model);
+  const preset = () => one(presets, state.presetId) || presets[0];
   const go = (act, label, cls = '', extra = '') => btn(act, label, 'act go ' + cls, '', extra);
   const imageFor = (obj, small = false) =>
     image(obj.src || obj.url + (small ? '?thumb=1' : ''), obj.name || obj.title);
@@ -169,7 +142,7 @@
     try {
       localStorage.setItem(
         storageKey,
-        JSON.stringify({ look: state.look, model: state.model, pinned: state.pinned }),
+        JSON.stringify({ look: state.look, model: state.model, pinned: state.pinned, presetId: state.presetId }),
       );
     } catch {}
   }
@@ -205,7 +178,8 @@
     const data = await api('catalog');
     items = data.items;
     people = data.people;
-    choices[2] = [...new Set([...choices[2], ...data.styles])];
+    presets = data.presets || [];
+    state.presetId = preset()?.id || '';
     if (!garment()) state.look = items[0]?.id || '';
     if (!person()) {
       state.model = people[0]?.id || '';
@@ -228,19 +202,13 @@
       }
   }
   function recommended() {
-    const g = garment(),
-      matches = refs(g);
-    const photo = matches.find((p) => p.personId === state.model && p.params?.length === 4);
-    return (
-      photo?.params ||
-      matches.find((p) => p.params?.length === 4)?.params ||
-      altDefaults[items.indexOf(g)] || [
-        '自然站立',
-        g.group === '秋冬' ? '初雪街角' : '落地窗边',
-        '自然手机感',
-        '全身',
-      ]
-    ).slice();
+    if (state.mode === 'photo' && preset()) return preset().summary.split(' · ');
+    return [
+      '自然站立',
+      garment().group === '秋冬' ? '初雪街角' : '落地窗边',
+      '自然手机感',
+      '全身',
+    ];
   }
   function pick(id) {
     state.look = id;
@@ -251,10 +219,6 @@
         : null;
       state.model = p?.personId || recommendedModel?.id || person()?.id || people[0]?.id || '';
     }
-    if (!state.custom || !state.params) {
-      state.params = recommended();
-      state.notes = '';
-    }
     if (person()?.textOnly && state.mode === 'replace') state.mode = 'photo';
     storeChoice();
   }
@@ -262,20 +226,19 @@
     state.model = id;
     state.pinned = true;
     if (person()?.textOnly && state.mode === 'replace') state.mode = 'photo';
-    if (garment() && (!state.custom || !state.params)) state.params = recommended();
     storeChoice();
   }
   function avatar(p) {
     if (p.textOnly && !p.src)
       return '<span class="avatar initials">' + esc(Array.from(p.name)[0] || '人') + '</span>';
-    const positions = [
-      [57, 52, 245],
-      [52, 43, 250],
-      [43, 32, 149],
-      [47, 55, 245],
-      [54, 46, 245],
-    ];
-    const pos = positions[Number(p.id.match(/^local-model-(\d)$/)?.[1]) - 1];
+    const positions = {
+      'starter-model-01': [47, 55, 245],
+      'starter-model-02': [43, 32, 149],
+      'starter-model-03': [52, 43, 250],
+      'starter-model-04': [57, 52, 245],
+      'starter-model-05': [54, 46, 245],
+    };
+    const pos = positions[p.id];
     return `<span class="avatar" style="${pos ? '--x:' + pos[0] + '%;--top:' + pos[1] + '%;--s:' + pos[2] + '%' : ''}">${image(p.src, p.name, pos ? '' : 'mine')}</span>`;
   }
   const title = (text, action = '', sub = '') =>
@@ -302,9 +265,9 @@
     const sample = (p) =>
       pane(
         p,
-        (same ? p.title : one(people, p.personId)?.name || '搭配') + ' · 样片',
+        (same ? p.title : one(people, p.personId)?.name || '穿搭') + ' · 样片',
         'photo:' + p.id,
-        m.id === p.personId && (!same || state.params[1] === p.params?.[1]),
+        p === chosen,
       );
     if (pair.length === 2)
       return `<div class="shelf trio">${sample(pair[0])}${flat}${sample(pair[1])}</div>`;
@@ -314,14 +277,56 @@
     <h3>${esc(m.name)}</h3><p>${esc(m.text)}</p>${btn('models', '切换模特 ' + icon('right', 13), 'tip')}</div></div>`;
     return `<div class="shelf duo">${pane(m, m.name + ' · 模特参考', 'models', false, '#242325')}${flat}</div>`;
   }
+  function previewPreset(active) {
+    const choices = presets.map((p, i) => btn(
+      'preview-preset:' + p.id,
+      '<span>' + pad(i + 1) + '</span>' + esc(p.name),
+      'preset-tile', p.name, pressed(p.id === active.id),
+    )).join('');
+    const dimensions = Object.entries(active.dimensions).map(([name, text]) =>
+      '<dt>' + esc(name) + '</dt><dd>' + esc(text) + '</dd>').join('');
+    show(`<h2>多维拍法</h2>
+      <p class="muted">人物和身材按${person().textOnly ? '模特描述' : '模特参考图'}，服装按服装图。以下七项随拍法切换。</p>
+      <div class="preset-grid" role="group" aria-label="选择拍法">${choices}</div>
+      <div class="preset-preview" aria-live="polite">
+        <h3>${esc(active.name)}</h3>
+        <dl>${dimensions}</dl>
+      </div>
+      ${dialogActions('使用这套拍法', 'use-preset:' + active.id)}`);
+    panel.querySelector?.('[aria-pressed="true"]')?.focus({preventScroll: true});
+  }
+  function trialControls() {
+    const modes = Object.entries(modeNames)
+      .map(([id, label]) => {
+        const needsPortrait = id === 'replace' && person().textOnly;
+        return btn(
+          'mode:' + id,
+          label,
+          'segment',
+          needsPortrait ? '原图换装需选择带照片的模特' : '',
+          pressed(state.mode === id) + (needsPortrait ? ' disabled title="请选择带照片的模特"' : ''),
+        );
+      })
+      .join('');
+    const hint = {
+      photo: recommended().join(' · '),
+      replace: '保留人像的姿势、背景和构图，只更换服装。',
+      views: '同一张图展示正面、侧面和背面。',
+    };
+    const label = state.multi ? '试穿 ' + state.batch.length + ' 套' : '一键试穿';
+    return `<div class="scheme">
+     <div class="option" role="group" aria-label="试穿方式">${modes}</div>
+     ${state.mode === 'photo' && preset() ? btn('presets',
+       icon('camera', 16) + '<span>多维拍法</span><strong>' + esc(preset().name) + '</strong>' + icon('right', 14),
+       'preset-picker', '更换多维拍法，当前' + preset().name) : ''}
+     <p class="mode-hint" aria-live="polite">${esc(hint[state.mode])}</p>
+   </div>
+   <div class="controls wide">${go('try', icon('spark', 18) + label)}</div>`;
+  }
   function controls(o, m) {
     const pinned = state.pinned;
     const faces = people.slice(0, 5);
     if (!faces.includes(m)) faces[4] = m;
-    const scheme =
-      state.mode === 'photo'
-        ? state.params.slice(1)
-        : [modeNames[state.mode], state.mode === 'replace' ? '保留人物与场景' : '正面 · 侧面 · 背面'];
     return `<div class="pan">
    <div class="heroTop"><div class="row"><h1>${esc(o.name)}</h1>
      ${btn('heart', icon('heart', 18, o.favorite), 'circle ' + (o.favorite ? 'liked' : ''), o.favorite ? '取消收藏' : '收藏这套穿搭', pressed(o.favorite))}</div>
@@ -331,8 +336,7 @@
     ${btn('pin', icon(pinned ? 'lock' : 'auto', 14) + (pinned ? '已固定' : '跟随穿搭'), 'tip ' + (pinned ? 'hot' : ''), pinned ? '取消固定模特' : '固定这位模特', pressed(pinned))}</div>
     <div class="faces">${faces.map((p) => btn('face:' + p.id, avatar(p) + (p === m ? check : ''), 'face', '选择模特' + p.name, pressed(p === m))).join('')}
     ${btn('upload:model', icon('plus', 20), 'face add', '导入自己的模特')}</div></div>
-   <div class="scheme"><span class="title">${state.custom ? '自定义拍法' : '拍摄方案'}</span><span class="quick">${scheme.map((v) => '<b>' + esc(v) + '</b>').join('')}</span></div>
-   <div class="controls wide">${btn('edit', icon('edit') + '用这套混搭', 'act')}${go('try', icon('spark', 18) + (state.multi ? '试穿 ' + state.batch.length + ' 套' : '一键试穿'))}</div>
+   ${trialControls()}
   </div>`;
   }
   function pager(part, total, index, size) {
@@ -368,6 +372,9 @@
         );
       })
       .join('');
+    const importTile = !state.multi && !state.query && !state.tab && rows.length % 6 && (state.offset + 1) * 6 > rows.length
+      ? btn('upload:garment', '<span class="photo import-card">' + icon('plus', 24) + '上传服装</span>', 'tile', '上传自己的服装')
+      : '';
     const filters = family
       .map((v, i) =>
         btn('cat:' + i, (i === 4 ? icon('heart', 13) : '') + v, '', v, pressed(state.tab === i)),
@@ -377,7 +384,7 @@
     <div class="tools">${btn('search', state.query ? '清除搜索' : '搜索', 'tip')}${btn('multi', state.multi ? '结束多选' : '多选', 'tip')}${btn('upload:garment', icon('plus', 15) + '导入', 'tip')}</div>
     ${pager('page', rows.length, state.offset, 6)}</div>
     ${state.multi ? '<p class="muted">可选 1 至 8 套，共用当前模特与拍摄设置。已选 ' + state.batch.length + ' 套。</p>' : ''}
-    ${tiles ? '<div class="racks">' + tiles + '</div>' : '<div class="empty">暂无符合条件的穿搭。' + btn('all', '显示全部', 'act') + '</div>'}</section>`;
+    ${tiles ? '<div class="racks">' + tiles + importTile + '</div>' : '<div class="empty">暂无符合条件的穿搭。' + btn('all', '显示全部', 'act') + '</div>'}</section>`;
   }
   function desk() {
     const o = garment(),
@@ -422,48 +429,6 @@
   function select(label, key, values, val) {
     return `<label class="field">${label}<select name="${key}">${values.map((opt) => '<option value="' + esc(opt) + '" ' + (opt === val ? 'selected' : '') + '>' + esc(opt) + '</option>').join('')}</select></label>`;
   }
-  let editing;
-  function editor() {
-    const o = garment(),
-      m = person(),
-      d = editing;
-    const modes = Object.keys(modeNames)
-      .filter((k) => k !== 'replace' || !m.textOnly)
-      .map((k) => btn('mode:' + k, modeNames[k], 'segment', '', pressed(k === d.mode)))
-      .join('');
-    return (
-      back() +
-      title('用这套混搭', d.mode === 'photo' ? btn('random', icon('auto') + '换一组', 'act') : '') +
-      `<div class="mid"><span class="smallface">${avatar(m)}</span>${esc(m.name)}${icon('plus', 14)}<span class="mini">${imageFor(o)}</span>${esc(o.name)}</div>
-    <div class="edit"><div class="option">${modes}</div>
-     ${
-       d.mode === 'photo'
-         ? '<div class="adjust">' +
-           groups.map((v, i) => select(v, 'p' + i, choices[i], d.params[i])).join('') +
-           '</div>'
-         : '<p class="mode-hint">' +
-           (d.mode === 'replace'
-             ? '保留模特参考图的动作、背景和取景，仅更换整套服装。'
-             : '同一位模特的正面、侧面与背面，保持穿搭一致。') +
-           '</p>'
-     }
-     <label class="field">补充要求<textarea name="extra" rows="2" maxlength="1500" placeholder="例如，抬手整理头发，看向窗外">${esc(d.notes)}</textarea></label></div>
-    <div class="take"><div class="line"><h3>已带入的服装描述</h3>${btn('manage:' + o.id, '编辑服装', 'tip')}</div>
-    <p class="explain">${esc(o.text || '使用整套服装参考图')}</p></div>
-    <div class="row foot">${btn('reset', icon('back', 14) + '恢复推荐', 'plain')}<div class="form-actions">
-    ${state.multi ? '' : btn('save', icon('book', 14) + '保存搭配', 'act')}${btn('apply', '应用搭配', 'act')}${go('start', icon('spark') + (state.multi ? '批量试穿' : '一键试穿'))}</div></div>`
-    );
-  }
-  function readEdit() {
-    if (editing.mode === 'photo') editing.params = groups.map((_, i) => $('[name="p' + i + '"]').value);
-    editing.notes = $('[name="extra"]').value.trim();
-  }
-  function applyEdit() {
-    readEdit();
-    Object.assign(state, editing);
-    state.custom =
-      state.mode !== 'photo' || !!state.notes || recommended().some((x, i) => x !== state.params[i]);
-  }
   function flat() {
     const o = garment();
     return (
@@ -471,7 +436,7 @@
       `<div class="photo-main"><div class="big">${imageFor(o)}</div><div class="pan">
   <div class="row"><h1>${esc(o.name)}</h1>${btn('manage:' + o.id, '编辑服装', 'tip')}</div>
   <p class="explain">${esc(o.text || o.sub || '按平铺图试穿')}</p>
-  <div class="controls">${btn('edit', icon('edit') + '用这套混搭', 'act')}${go('try', icon('spark') + '一键试穿')}</div></div></div>`
+  ${trialControls()}</div></div>`
     );
   }
 
@@ -479,7 +444,8 @@
     const rows =
       state.workTab === '任务'
         ? tasks
-        : tasks.filter((j) => !['cancelled', 'succeeded'].includes(j.status)).slice(0, 4);
+        // Keep old failures in the task history, not above a successful retry.
+        : tasks.filter((j) => ['queued', 'running', 'unknown'].includes(j.status)).slice(0, 4);
     if (!rows.length) return state.workTab === '任务' ? '<div class="empty">还没有试穿任务。</div>' : '';
     return rows
       .map(
@@ -490,74 +456,6 @@
     </div>`,
       )
       .join('');
-  }
-  // Saved looks contain local IDs and shooting settings only. Never submit on restore.
-  const draftKey = storageKey + '.drafts';
-  function drafts() {
-    try {
-      const data = JSON.parse(localStorage.getItem(draftKey) || '[]');
-      return data
-        .filter(
-          (d) =>
-            d &&
-            one(items, d.garmentId) &&
-            one(people, d.personId) &&
-            Object.hasOwn(modeNames, d.mode) &&
-            Array.isArray(d.params) &&
-            d.params.length === 4 &&
-            d.params.every((x) => typeof x === 'string') &&
-            typeof d.extra === 'string',
-        )
-        .slice(0, 12);
-    } catch {
-      return [];
-    }
-  }
-  function saveDraft() {
-    const draft = {
-      garmentId: state.look,
-      personId: state.model,
-      mode: state.mode,
-      params: state.params,
-      extra: state.notes,
-    };
-    const other = drafts().filter((d) => JSON.stringify(d) !== JSON.stringify(draft));
-    localStorage.setItem(draftKey, JSON.stringify([draft, ...other].slice(0, 12)));
-    panel.close();
-    toast('已保存到我的作品 · 搭配');
-  }
-  function savedLooks() {
-    const rows = drafts();
-    if (!rows.length)
-      return '<div class="empty">还没有保存的搭配。在「用这套混搭」中可以先保存搭配，稍后再试穿。</div>';
-    return (
-      '<div class="wo">' +
-      rows
-        .map((d, i) => {
-          const g = one(items, d.garmentId),
-            p = one(people, d.personId);
-          return (
-            '<div>' +
-            btn(
-              'load:' + i,
-              '<span class="pair">' +
-                (p.textOnly && !p.src ? avatar(p) : imageFor(p)) +
-                imageFor(g) +
-                '</span><span class="row"><span class="ell">' +
-                esc(g.name + ' × ' + p.name) +
-                '</span></span>',
-              'tile',
-            ) +
-            '<div class="row"><span class="notes">' +
-            esc(d.mode === 'photo' ? d.params[1] : modeNames[d.mode]) +
-            '</span>' +
-            btn('unsave:' + i, '移除', 'tip') +
-            '</div></div>'
-          );
-        })
-        .join('') +
-      '</div><p class="muted">本浏览器保留最近 12 套搭配。</p>'
-    );
   }
   function works() {
     const filter = state.workTab;
@@ -577,14 +475,14 @@
         ),
       )
       .join('');
-    const tabs = ['全部', '新成片', '收藏', '搭配', '任务']
+    const tabs = ['全部', '新成片', '收藏', '任务']
       .map((t) => btn('worktab:' + t, t, '', t, pressed(filter === t)))
       .join('');
     return (
       title('我的作品', btn('desk', icon('plus') + '新试穿', 'act')) +
       `<div class="bar"><div class="filters">${tabs}</div>${pager('workpage', rows.length, state.workOffset, 12)}</div>
     <div id="yi-jobs">${jobRows()}</div>
-    ${filter === '任务' ? '' : filter === '搭配' ? savedLooks() : tiles ? '<div class="racks works">' + tiles + '</div>' : '<div class="empty">还没有作品，完成试穿后会自动保存在这里。</div>'}`
+    ${filter === '任务' ? '' : tiles ? '<div class="racks works">' + tiles + '</div>' : '<div class="empty">还没有作品，完成试穿后会自动保存在这里。</div>'}`
     );
   }
   function photo() {
@@ -602,7 +500,7 @@
     <p class="explain">${esc(p.mode && p.mode !== 'photo' ? modeNames[p.mode] : p.params?.join(' · ') || p.group)}</p>
     ${p.model ? '<p class="muted">' + esc(p.model) + '</p>' : ''}
     ${p.prompt ? '<details><summary>查看本次提示词</summary><p class="explain prompt">' + esc(p.prompt) + '</p></details>' : ''}
-    <div class="controls">${o && m ? go('reuse', '用这套混搭') : ''}
+    <div class="controls">${o ? go('same-outfit:' + o.id, '选同款回试穿台') : ''}
       <a class="act" href="${p.url}" download="${esc(p.title)}.${p.ext}">下载原图</a>
       ${btn('delete-photo', '删除', 'tip')}</div></div></div>`
     );
@@ -658,7 +556,6 @@
       works,
       flat,
       photo,
-      edit: editor,
       account: accountPage,
     }[state.page]();
   }
@@ -673,7 +570,6 @@
     const m = kind === 'model',
       o = id ? one(m ? people : items, id) : null;
     const noun = m ? '模特' : '服装';
-    if (state.page === 'edit') readEdit();
     show(`<h2>${o ? '编辑' : '导入'}${noun}</h2>
    ${o ? '' : '<label class="field">' + (m ? '人像（不选图片可创建文字模特）' : '平铺图或服装参考图') + '<input id="upload" type="file" accept="image/png,image/jpeg,image/webp"></label>'}
    <label class="field">名称<input id="asset-name" value="${esc(o?.name || '')}" maxlength="120" placeholder="${noun}名称"></label>
@@ -763,7 +659,7 @@
     const duplicate = activeJobs().some((j) => ids.includes(j.garmentId) && j.personId === state.model);
     const label = ids.map((id) => one(items, id).name).join('、');
     show(`<h2>确认试穿</h2><p>${esc(label)} × ${esc(person().name)}</p>
-   <p class="muted">${esc(state.mode === 'photo' ? state.params.join(' · ') : modeNames[state.mode])}</p>
+   <p class="muted">${esc(state.mode === 'photo' ? ['新拍写真', preset()?.name, ...recommended()].filter(Boolean).join(' · ') : modeNames[state.mode])}</p>
    <p class="explain">将向 ChatGPT 发送所选服装、${person().textOnly ? '模特描述' : '人物参考图'}和拍摄要求。共提交 ${ids.length} 个任务，使用你账号的额度。</p>
    ${duplicate ? '<p class="error">相同模特与服装已有任务在处理，确认是否要再次提交。</p>' : ''}
    ${dialogActions('生成 ' + ids.length + ' 张', 'confirm')}`);
@@ -781,8 +677,9 @@
           garmentId: id,
           personId: state.model,
           mode: state.mode,
-          params: state.params,
-          extra: state.notes,
+          ...(state.mode === 'photo' && preset() ? {presetId: preset().id} : {}),
+          params: recommended(),
+          extra: '',
         };
         try {
           let job;
@@ -827,22 +724,6 @@
       submitted = false;
     }
   }
-  function usePhoto(p) {
-    state.multi = false;
-    state.batch = [];
-    state.model = p.personId;
-    state.pinned = true;
-    state.look = p.garmentId;
-    state.mode = Object.hasOwn(modeNames, p.mode) ? p.mode : 'photo';
-    state.params = p.params || recommended();
-    state.notes = p.extra || '';
-    state.custom = true;
-    state.tab = 0;
-    state.query = '';
-    state.offset = Math.floor(items.indexOf(garment()) / 6);
-    state.page = 'desk';
-    storeChoice();
-  }
   function confirmAction(message, action, label) {
     show(
       '<h2>' + label + '</h2><p class="explain">' + esc(message) + '</p>' + dialogActions(label, action),
@@ -850,6 +731,14 @@
   }
   async function perform(key) {
     const [action, id, other] = key.split(':');
+    if (action === 'presets' && state.mode === 'photo') return previewPreset(preset());
+    if (action === 'preview-preset') return previewPreset(one(presets, id));
+    if (action === 'use-preset' && one(presets, id)) {
+      state.presetId = id;
+      storeChoice();
+      panel.close();
+      return;
+    }
     if (action === 'close') {
       panel.close();
       return;
@@ -904,23 +793,6 @@
       panel.close();
       await readPhotos();
       state.page = state.back;
-      return;
-    }
-    if (action === 'save') {
-      applyEdit();
-      saveDraft();
-      state.page = 'desk';
-      return;
-    }
-    if (action === 'load') {
-      const d = drafts()[Number(id)];
-      if (d) usePhoto(d);
-      return;
-    }
-    if (action === 'unsave') {
-      const list = drafts();
-      list.splice(Number(id), 1);
-      localStorage.setItem(draftKey, JSON.stringify(list));
       return;
     }
     if (action === 'worktab') {
@@ -1015,36 +887,20 @@
       state.back = state.page;
       state.page = 'photo';
     }
-    if (action === 'reuse') {
-      usePhoto(one(photos, state.photo));
-    }
-    if (action === 'edit') {
-      editing = { mode: state.mode, params: state.params.slice(), notes: state.notes };
-      state.page = 'edit';
-    }
-    if (action === 'reset') editing = { mode: 'photo', params: recommended(), notes: '' };
-    if (action === 'mode') {
-      readEdit();
-      editing.mode = id;
-    }
-    if (action === 'random') {
-      readEdit();
-      const alternatives = [
-        ['慢步向前', '城市街头', '街头随拍', '全身'],
-        ['正面站立', '暖色影棚', '时尚杂志', '全身'],
-        ['侧身回眸', '庭院回廊', '柔光写真', '大半身'],
-        ['回头看镜头', '夜色街头', '直闪摄影', '大半身'],
-        ['低头侧身', '绿荫树下', '自然随拍', '大半身'],
-        ['自然站立', '旧城书店', '复古胶片', '全身'],
-        ['倚窗站立', '落地窗边', '自然手机感', '半身'],
-      ].filter((p) => p[1] !== editing.params[1]);
-      editing.params = alternatives[Math.floor(Math.random() * alternatives.length)];
-    }
-    if (action === 'apply' || action === 'start') {
-      applyEdit();
+    if (action === 'same-outfit') {
+      state.multi = false;
+      state.batch = [];
+      state.mode = 'photo';
+      state.tab = 0;
+      state.query = '';
+      pick(id);
+      state.offset = Math.floor(items.indexOf(garment()) / 6);
       state.page = 'desk';
     }
-    if (action === 'try' || action === 'start') openSubmit();
+    if (action === 'mode' && Object.hasOwn(modeNames, id)) {
+      if (id !== 'replace' || !person().textOnly) state.mode = id;
+    }
+    if (action === 'try') openSubmit();
   }
   let busy = false;
   root.addEventListener('click', async (e) => {
@@ -1096,6 +952,7 @@
       );
       if (hash === 'library' || hash === 'works') state.page = 'works';
       if (hash === 'models') state.page = 'models';
+      if (one(presets, prefs.presetId)) state.presetId = prefs.presetId;
       if (one(people, prefs.model)) {
         state.model = prefs.model;
         state.pinned = !!prefs.pinned;

@@ -18,11 +18,11 @@ python3 -B start.py --background --no-open
 ## 启动验收
 
 - 固定监听 `127.0.0.1:8765`。若已有衣见服务则复用，端口冲突时核实占用者，避免停止其他程序。需要前台托管时使用 `python3 -B start.py --no-open`。
-- 通过本机 HTTP 确认 `/healthz` 返回 `ai-outfit-studio-v3`，首页及 `/api/catalog` 可用。只需统计条目数量。通过 `/api/account/status` 核对引擎是否可用，区分已安装、待登录和已连接。初次安装未登录属于正常状态。
+- 通过本机 HTTP 确认 `/healthz` 返回 `ai-outfit-studio-v3`，首页及 `/api/catalog` 可用。首次安装应有 5 套服装、5 张图片模特和 10 套拍法。只核对数量，不输出个人条目。升级时保留现有上传、编辑和隐藏设置。通过 `/api/account/status` 核对引擎是否可用，区分已安装、待登录和已连接。初次安装未登录属于正常状态。
 - 打开 [衣见试穿台](http://127.0.0.1:8765/)，交付链接。提醒用户点右上角「连接账号」→「用 ChatGPT 登录」，在系统浏览器自行授权。已连接时无需再次登录。后台进程号由启动器输出，日志位于 `data/launch.log`。
 - 仅安装或启动时，不登录、不生成、不重试任务。不得向用户索取密码、验证码、Cookie 或密钥，也不要读取、粘贴或搬运凭据。官方 CLI 单独管理 `~/.yijian/codex`，无需读取其他账号目录。
 - 保持本机监听。不要启动隧道、上传图库或发布服务。收到明确的试穿请求后才使用所选素材。无法确认是否完成时，先查「我的作品 → 任务」，避免重复消耗额度。
 
 ## 开发约定
 
-保留所有用户文件。提交与发布排除 `data/`、`dist/`、账号信息、日志及本机导入素材。源码仓库可运行 `node scripts/check-frontend.mjs`、在 `prototype/` 中运行 `python3 -B -m unittest discover`，再回到仓库根执行 `python3 -B scripts/package.py`。发行包只含启动必需的源文件和说明。不要提交或打包 `prototype/starter/`、图片、模特、素材清单或作品。首次安装时衣橱和模特库均为空，属于正常状态。
+保留所有用户文件。提交与发布排除 `data/`、`dist/`、账号信息、日志及本机导入素材。源码仓库可运行 `node scripts/check-frontend.mjs`、在 `prototype/` 中运行 `python3 -B -m unittest discover`，再回到仓库根执行 `python3 -B scripts/package.py`。发行包只含必要源码、说明、拍法配置和 `prototype/examples/catalog.json` 对应的十张示例图。发布前校验清单与图片哈希。排除旧版 `prototype/starter/`、个人上传和生成作品。

@@ -1,6 +1,10 @@
 # 摄影风格提示词
 
-当前每次请求按风格名选择 prototype/photography_styles.json 的完整环境、光线、镜头、质感与避免事项，再与参考职责、姿势、画幅和补充要求组合发送，不再只发送名称。
+试穿台的「新拍写真」使用 [十套多维拍法](../prototype/photo_presets.json)。每一套只提供表情、姿势、场景、光线、构图、相机参数和画面质感。人物及身材取自第二张模特图，服装取自第一张平铺图。服务端按拍法编号读取七项正文，生成后在成片旁保存快照。
+
+## 兼容旧请求
+
+未传入拍法编号的旧版请求仍可按风格名从 `prototype/photography_styles.json` 选择环境、光线、镜头、质感与避免事项。多维拍法与旧风格分别使用，避免风格描述覆盖拍法。
 
 来源：2026-10-29 的 Image Prompt Engineer 中文对照实验，参考 https://github.com/msitarzewski/agency-agents/blob/main/design/design-image-prompt-engineer.md 的分层组织方式。自然手机感恢复用户当时认可的摄影原则，去掉只属于该样本的固定人物、服装、玄关与鞋架。原始实测提示词在私有验收材料保留，不写入运行时。
 

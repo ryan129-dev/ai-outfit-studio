@@ -124,7 +124,7 @@ def list_items(root: Path) -> list[dict]:
             'id': item_id,
             'title': title.strip() if isinstance(title, str) and title.strip() else path.stem,
             'group': group,
-            **{key: data[key] for key in ('requestId', 'garmentId', 'personId', 'mode', 'extra', 'style')
+            **{key: data[key] for key in ('requestId', 'garmentId', 'personId', 'mode', 'extra', 'style', 'presetId', 'presetName')
                if isinstance(data.get(key), str)},
             **({'params': data['params']} if isinstance(data.get('params'), list)
                and len(data['params']) == 4 and all(isinstance(v, str) for v in data['params']) else {}),

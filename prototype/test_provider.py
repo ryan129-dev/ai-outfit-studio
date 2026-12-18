@@ -36,6 +36,7 @@ class MockApp:
         self.version = '0.172.0'
         self.extras = [_event({'result': _PNG})]
         self.caps = True
+        self.flags = {'code_mode_host': True, 'image_generation': True, 'shell_tool': False}
         self.network = False
         self.mcp = []
         self.login_url = 'https://auth.openai.com/authorize?state=' + _PRIVATE
@@ -85,6 +86,9 @@ class MockApp:
                           'approvalPolicy': 'never', 'activePermissionProfile': {'id': 'studio'}}
             elif operation == 'mcpServerStatus/list':
                 result = {'data': self.mcp}
+            elif operation == 'experimentalFeature/list':
+                result = {'data': [{'name': k, 'enabled': v} for k, v in self.flags.items()],
+                          'nextCursor': None}
             elif operation == 'turn/start':
                 result = {'turn': {'id': 'turn'}}
             else:
@@ -133,6 +137,10 @@ class TestProvider(unittest.TestCase):
         for feature in ('shell_tool', 'apps', 'plugins', 'hooks', 'computer_use'):
             self.assertIn('features.' + feature + '=false', self.cli.args)
         self.assertIn('mcp_servers={}', self.cli.args)
+        self.assertIn('features.code_mode_host=true', self.cli.args)
+        self.assertNotIn('features.code_mode_host=false', self.cli.args)
+        check, = self.cli.params('experimentalFeature/list')
+        self.assertEqual(check['threadId'], 'thread')
         self.assertIn('cli_auth_credentials_store="file"', self.cli.args)
         self.assertTrue(self.cli.params('thread/start')[0]['ephemeral'])
         turns = self.cli.params('turn/start')
@@ -140,6 +148,27 @@ class TestProvider(unittest.TestCase):
         self.assertEqual(turns[0]['input'][0]['text'], 'render one')
         self.assertEqual(turns[0]['input'][1:], [{'type': 'image', 'url': _REF}] * 2)
         self.assertNotIn('render one', str(self.cli.args))
+
+    def test_preflight_blocks_disabled_host_before_turn_and_reference_upload(self):
+        for key, enabled, expected in [('code_mode_host', False, 'CODE_MODE_HOST_DISABLED'),
+                                       ('image_generation', False, 'IMAGE_UNAVAILABLE'),
+                                       ('shell_tool', True, 'ISOLATION_REQUIRED'),
+                                       ('apps', True, 'ISOLATION_REQUIRED')]:
+            with self.subTest(key=key), patch.dict(self.cli.flags, {key: enabled}):
+                with self.assertRaises(provider.ProviderError) as exc:
+                    provider.render('test', _REFS)
+                self.assertEqual(exc.exception.code, expected)
+                self.assertFalse(self.cli.params('turn/start'))
+                self.assertNotIn(_REF, str(self.cli.messages))
+
+    def test_no_image_does_not_imply_quota_error(self):
+        self.cli.extras = [{'method': 'turn/completed', 'params': {
+            'threadId': 'thread', 'turn': {'id': 'turn', 'status': 'completed', 'error': None}}}]
+        with self.assertRaises(provider.ProviderError) as exc:
+            provider.render('test', _REFS)
+        self.assertEqual(exc.exception.code, 'NO_IMAGE')
+        self.assertNotIn('额度', str(exc.exception))
+        self.assertEqual(len(self.cli.params('turn/start')), 1)
 
     def test_signed_out(self):
         self.cli.connected = False

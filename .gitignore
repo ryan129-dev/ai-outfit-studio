@@ -11,7 +11,7 @@ auth.json
 /data/
 *.log
 
-# 个人与示例素材只保留在本机
+# 个人资料、旧版示例和生成结果只保留在本机
 /prototype/starter/
 /资产/
 /导出/
@@ -26,3 +26,9 @@ auth.json
 *.mp4
 *.mov
 *.zip
+
+# Only the ten curated photos belong to the standalone distribution.
+/prototype/examples/*
+!/prototype/examples/catalog.json
+!/prototype/examples/starter-look-0[1-5].jpg
+!/prototype/examples/starter-model-0[1-5].jpg

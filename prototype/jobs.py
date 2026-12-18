@@ -20,9 +20,11 @@ else:
 
 
 _STYLES = json.loads(Path(__file__).with_name('photography_styles.json').read_text('utf-8'))
+_PRESETS = {row['id']: row for row in json.loads(
+    Path(__file__).with_name('photo_presets.json').read_text('utf-8'))}
 _STYLE_ALIAS = {'自然随拍': '自然手机感', '柔光写真': '干净影棚', '时装画报': '时尚杂志'}
 _MODES = {'photo': '穿搭写真', 'replace': '原图换装', 'views': '试穿三视图'}
-_FIELDS = {'requestId', 'garmentId', 'personId', 'mode', 'params', 'extra'}
+_FIELDS = {'requestId', 'garmentId', 'personId', 'mode', 'params', 'extra', 'presetId'}
 _INTERRUPTED = '上次服务在任务结束前中断，请先核对我的作品和账号用量，不会自动重试。'
 _UNKNOWN = '未能确认是否完成，请先核对我的作品和账号用量，不会自动重试。'
 
@@ -37,6 +39,10 @@ class JobError(Exception):
 
 def styles():
     return list(_STYLES)
+
+
+def photo_presets():
+    return list(_PRESETS.values())
 
 
 def _job_id(value):
@@ -62,6 +68,16 @@ def _normalize(payload):
     mode, params, extra = payload.get('mode', 'photo'), payload.get('params'), payload.get('extra', '')
     if not isinstance(mode, str) or mode not in _MODES:
         raise JobError(400, '请选择有效的试穿模式')
+    if 'presetId' in payload:
+        key = payload['presetId']
+        if mode != 'photo' or not isinstance(key, str) or key not in _PRESETS:
+            raise JobError(400, '请在新拍写真中选择有效的多维拍法')
+        if extra != '':
+            raise JobError(400, '多维拍法不接受额外拍摄指令')
+        # Never trust client-supplied dimensions or a stale style description.
+        preset = _PRESETS[key]
+        return job_id, dict(garmentId=garment, personId=person, mode=mode, presetId=key,
+                            presetName=preset['name'], params=preset['summary'].split(' · '), extra='')
     if (not isinstance(params, list) or len(params) != 4
             or not all(_text(v, 120) and v.strip() for v in params)):
         raise JobError(400, '请指定姿势、场景、摄影风格和构图，每项最多 120 字')
@@ -71,7 +87,31 @@ def _normalize(payload):
                         params=[v.strip() for v in params], extra=extra.strip())
 
 
+def _preset_prompt(preset, person, with_portrait):
+    # Three dimensions belong to the selected references; the seven others
+    # are a coherent, server-owned shot. Never blend in a second style.
+    if with_portrait:
+        identity = '只沿用图片2中成年模特的五官、脸型、发型与肤色，保持同一人。'
+        body = '按图片2保留肩宽、身高比例、体态特征及四肢比例，动作按下文重新安排。'
+    else:
+        identity = '按以下人物描述塑造虚构的成年模特，仅提取人物外貌与体型。' + person['text']
+        body = '沿用人物描述中的身体特征，未明确处保持自然的人体比例。'
+    lines = [
+        '拍一张成年模特的单人全身穿搭写真。' + (
+            '图片1只提供服装，图片2只提供人物和身材。忽略两图原有的表情、姿势、背景、光线与拍摄方式。'
+            if with_portrait else '图片1只提供服装。'),
+        '【人物】' + identity, '【身材】' + body,
+        '【服装】严格按图片1还原款式、剪裁、颜色、面料、层次、鞋袜和配饰。'
+        '还原自然穿着时的垂坠和受力，不带入平铺背景、其他衣物或原模特的服饰。',
+    ]
+    lines.extend(f'【{name}】{value}' for name, value in preset['dimensions'].items())
+    lines.append('只输出一张 9:16 竖幅成片，完整展示整套穿搭。画面中不要出现说明文字、水印、界面或拼图。')
+    return '\n'.join(lines)
+
+
 def _prompt(spec, garment, person, with_portrait):
+    if spec.get('presetId'):
+        return _preset_prompt(_PRESETS[spec['presetId']], person, with_portrait)
     pose, scene, style, frame = spec['params']
     mode = spec['mode']
     lines = [
@@ -130,6 +170,8 @@ def _prepare(root, spec):
     if not with_portrait and not person.get('text'):
         raise JobError(400, '请先添加模特照片或填写模特说明')
     title = f"{garment['name']} · {person['name']} · {_MODES[spec['mode']]}"[:120]
+    if spec.get('presetName'):
+        title = f"{title[:106]} · {spec['presetName']}"
     prompt = _prompt(spec, garment, person, with_portrait)
     keys = [garment['id']] + ([person['id']] if with_portrait else [])
     # Never send a substituted file when a reference changes while waiting.
@@ -285,6 +327,9 @@ class Queue:
             metadata = {**spec, 'requestId': job_id, 'prompt': prompt, 'model': model, 'title': title,
                         'style': spec['params'][2], 'tags': ['衣见', _MODES[spec['mode']], spec['params'][2]]}
             folder = self.root / '衣见与穿搭' / '新成片'
+            if spec.get('presetId'):
+                metadata['dimensions'] = _PRESETS[spec['presetId']]['dimensions']
+                metadata['tags'].append(spec['presetName'])
             saved = library.save_generated_result(result, 'desktop-local', folder, title, metadata)
             if not saved.get('savedName'):
                 outcome = 'unknown'

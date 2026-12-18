@@ -1,0 +1,122 @@
+[
+  {
+    "id": "starter-look-01",
+    "kind": "garment",
+    "name": "黑色短款连帽夹克",
+    "sub": "毛领夹克 · 水洗阔腿牛仔裤",
+    "group": "秋冬",
+    "tones": [
+      "#272526",
+      "#e1dcda",
+      "#676161"
+    ],
+    "text": "黑色短款毛领连帽夹克敞开穿，内搭白色罗纹吊带和黑色细肩带。水洗黑色阔腿牛仔裤带灰白磨痕，配黑色方扣腰带、银色叠链和手链。",
+    "format": "jpg",
+    "sha256": "f31986b72c056b6c99515c61636e9d0fc6a842a02a211f184e176076b05b954f"
+  },
+  {
+    "id": "starter-look-02",
+    "kind": "garment",
+    "name": "云白轻运动",
+    "sub": "立领拉链外套 · 微喇长裤",
+    "group": "日常",
+    "tones": [
+      "#ece9e2",
+      "#c2bdb7",
+      "#303030"
+    ],
+    "text": "珍珠白立领拉链运动外套，两侧弧形分割线，配同色高腰微喇长裤、黑色斜挎胸包与白色毛绒拖鞋。",
+    "format": "jpg",
+    "sha256": "c9f217d0af4941e4cd8ce3b008f5fc9f976c7901bce16b60b47e209a60d1291d"
+  },
+  {
+    "id": "starter-look-03",
+    "kind": "garment",
+    "name": "玉兰暗花",
+    "sub": "藕粉真丝旗袍 · 珍珠白猫跟鞋",
+    "group": "优雅",
+    "tones": [
+      "#c89e9b",
+      "#a47a78",
+      "#e5ddd4"
+    ],
+    "text": "藕粉真丝无袖短旗袍，窄立领、滚边斜襟、三枚盘扣，裙摆一侧有同色玉兰暗花。搭配浅烟灰长袜和珍珠白缎面尖头后空鞋。",
+    "format": "jpg",
+    "sha256": "7f1d6e08970e4589da3df2daf3efbcae4a38f2324437cd0438459328f0d041dd"
+  },
+  {
+    "id": "starter-look-04",
+    "kind": "garment",
+    "name": "初夏碎花",
+    "sub": "抽绳吊带 · 水洗喇叭裤",
+    "group": "日常",
+    "tones": [
+      "#e7e0d7",
+      "#a5b3c4",
+      "#f2eee4"
+    ],
+    "text": "奶白底蓝色小碎花细吊带短上衣，细荷叶边和前中抽绳系结。搭浅蓝水洗牛仔喇叭裤、米白色凉拖和软布单肩包，配星星吊坠项链。",
+    "format": "jpg",
+    "sha256": "e778db990960a838c670842f0fa224df013cae2709b1558ecd3076df7c2f9871"
+  },
+  {
+    "id": "starter-look-05",
+    "kind": "garment",
+    "name": "雾蓝木耳边",
+    "sub": "短款针织开衫 · 抽褶半裙",
+    "group": "优雅",
+    "tones": [
+      "#8794ab",
+      "#b6b5bf",
+      "#eeeae4"
+    ],
+    "text": "雾蓝灰色罗纹针织短开衫，短泡泡袖、乳白波浪滚边和小圆扣。搭浅灰色两侧抽褶短裙，配银色椭圆圈耳环。",
+    "format": "jpg",
+    "sha256": "e3ad7e8f9736bf2f1511793478e34502e521090d2c2bc9c81be4ae8f54b3e752"
+  },
+  {
+    "id": "starter-model-01",
+    "kind": "model",
+    "name": "知夏",
+    "sub": "低盘发",
+    "textOnly": false,
+    "format": "jpg",
+    "sha256": "655135d2610aead35ec53ac65cf563480a02ff61a452fd105751df10eb2fb608"
+  },
+  {
+    "id": "starter-model-02",
+    "kind": "model",
+    "name": "青禾",
+    "sub": "自然束发",
+    "textOnly": false,
+    "format": "jpg",
+    "sha256": "e8bae873ab7d819609b5a16464c4c1e48d10a323b405a46e5bc67ddb8f851f1b"
+  },
+  {
+    "id": "starter-model-03",
+    "kind": "model",
+    "name": "米娅",
+    "sub": "浅金高发髻",
+    "textOnly": false,
+    "format": "jpg",
+    "sha256": "9eab51d85d4171d3c3183ce5d70da60063b51a570995ab00b984294ac5605480"
+  },
+  {
+    "id": "starter-model-04",
+    "kind": "model",
+    "name": "小岚",
+    "sub": "黑色短卷发",
+    "textOnly": false,
+    "format": "jpg",
+    "sha256": "fbe8393fb6ab02b77fdb16b15fc1a504c8b0a2cd5d72d707b21477b96f715361"
+  },
+  {
+    "id": "starter-model-05",
+    "kind": "model",
+    "name": "艾拉",
+    "sub": "浅金长发",
+    "textOnly": false,
+    "format": "jpg",
+    "sha256": "21ceb8ec698b4f0871c0a100c4c22cd59ba460542555484dc15f277742049377"
+  }
+]

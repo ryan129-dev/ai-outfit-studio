@@ -52,7 +52,7 @@ function makeDOM() {
     querySelector(selector) {
       const name = selector.match(/^\[name=["'](\w+)["']\]$/)?.[1];
       if (name) return fields[name];
-      return elements[selector];
+      return elements[selector] || fields[selector];
     },
     addEventListener(type, handler) { this[type] = handler; },
   };
@@ -76,7 +76,8 @@ function makeDOM() {
 async function launch(t, { connected = true, submit, inventory = catalog } = {}) {
   const dom = makeDOM();
   const calls = [], unexpected = [];
-  const timers = new Map(), prefs = new Map();
+  inventory = structuredClone(inventory);
+  const timers = new Map(), prefs = new Map(), storageKeys = new Set();
   const server = {
     account: { installed: true, connected, loginPending: false, version: "0.172.0" },
     jobs: [], photos: [],
@@ -92,6 +93,10 @@ async function launch(t, { connected = true, submit, inventory = catalog } = {})
     calls.push({ name, body: payload });
     switch (name) {
       case "GET /api/catalog": return response(inventory);
+      case "POST /api/catalog/update": {
+        const garment = inventory.items.find((item) => item.id === payload.id);
+        return response(Object.assign(garment, payload));
+      }
       case "GET /api/library": return response({ items: server.photos });
       case "GET /api/jobs": return response({ items: server.jobs });
       case "GET /api/account/status": return response(server.account);
@@ -120,7 +125,10 @@ async function launch(t, { connected = true, submit, inventory = catalog } = {})
   const context = {
     document: dom.document, window: { scrollTo() {} }, location: { hash: "" },
     crypto: { randomUUID }, fetch, URLSearchParams,
-    localStorage: { getItem: (key) => prefs.get(key), setItem: (k, v) => prefs.set(k, v) },
+    localStorage: {
+      getItem(key) { storageKeys.add(key); return prefs.get(key); },
+      setItem(key, value) { storageKeys.add(key); prefs.set(key, value); },
+    },
     setTimeout(fn) {
       const id = Symbol();
       timers.set(id, fn);
@@ -137,7 +145,7 @@ async function launch(t, { connected = true, submit, inventory = catalog } = {})
   const initialAction = !inventory.items.length ? "upload:garment" : !inventory.people.length ? "upload:model" : "try";
   assert.ok(dom.button(initialAction), "the local catalog should load without authentication");
   assert.deepEqual(calls.filter((c) => c.name.startsWith("POST ")), []);
-  return { ...dom, server, calls, requests, submitted, tick };
+  return { ...dom, server, calls, requests, submitted, tick, storageKeys };
 }
 
 test("the standalone page loads the local JS and CSS", () => {
@@ -165,15 +173,14 @@ test("trying on while signed out neither starts login nor submits a job", async 
   assert.deepEqual(ui.submitted(), []);
 });
 
-test("confirmation uses the pinned person and edited settings, cancel sends nothing", async (t) => {
+test("the desk uses the pinned person and recommended shot with a separate confirmation", async (t) => {
   const ui = await launch(t);
   await ui.click("face:person1");
   await ui.click("wear:look1");
-  await ui.click("edit");
-  const params = ["慢步向前", "城市街头", "自然随拍", "大半身"];
-  for (const [i, value] of params.entries()) ui.fields["p" + i] = { value };
-  ui.fields.extra = { value: "  保持配饰  " };
-  await ui.click("start");
+  const params = ["自然站立", "落地窗边", "自然手机感", "全身"];
+  assert.ok(ui.stage.innerHTML.includes(params.join(" · ")));
+  assert.doesNotMatch(ui.stage.innerHTML, /<(?:select|textarea)\b/i);
+  await ui.click("try");
   assert.ok(ui.panel.open);
   assert.match(ui.panel.innerHTML, /羊毛衫/);
   assert.match(ui.panel.innerHTML, /模特乙/);
@@ -185,20 +192,34 @@ test("confirmation uses the pinned person and edited settings, cancel sends noth
   const { requestId, ...body } = ui.submitted()[0];
   assert.match(requestId, /^[a-f\d-]{36}$/i);
   assert.deepEqual(body, {
-    garmentId: "look1", personId: "person1", mode: "photo", params, extra: "保持配饰",
+    garmentId: "look1", personId: "person1", mode: "photo", params, extra: "",
   });
 });
 
-test("original-photo replacement requires a person with a reference image", async (t) => {
+test("switching to a text model leaves replacement mode and still allows photos", async (t) => {
   const ui = await launch(t);
-  await ui.click("edit");
-  assert.ok(ui.button("mode:replace"));
-  await ui.click("desk");
+  await ui.click("mode:replace");
   await ui.click("face:person2");
-  await ui.click("edit");
   assert.ok(ui.button("mode:photo"));
+  assert.ok(ui.button("mode:views"));
   assert.ok(!ui.button("mode:replace"));
+  await ui.click("try");
+  assert.match(ui.panel.innerHTML, /新拍写真/);
   assert.deepEqual(ui.submitted(), []);
+});
+
+test("replacement and three views are available on the desk without submitting on selection", async (t) => {
+  for (const [mode, label] of [["replace", "原图换装"], ["views", "三视图"]]) {
+    const ui = await launch(t);
+    await ui.click("mode:" + mode);
+    assert.ok(ui.button("try"));
+    await ui.click("try");
+    assert.ok(ui.panel.innerHTML.includes(label));
+    assert.deepEqual(ui.submitted(), []);
+    await ui.click("confirm");
+    assert.equal(ui.submitted().length, 1);
+    assert.equal(ui.submitted()[0].mode, mode);
+  }
 });
 
 test("double confirmation submits once and polling surfaces the finished photo", async (t) => {
@@ -226,7 +247,7 @@ test("double confirmation submits once and polling surfaces the finished photo",
   await ui.click("photo:image1");
   assert.match(ui.stage.innerHTML, /\/api\/library\/image\/image1/);
   assert.match(ui.stage.innerHTML, /&lt;重点&gt;/);
-  await ui.click("reuse");
+  await ui.click("same-outfit:look0");
   assert.ok(ui.button("try"));
   assert.equal(ui.submitted().length, 1);
 });
@@ -300,29 +321,55 @@ test("expired authorization stops a batch and requires sign-in before the next a
   assert.deepEqual(ui.requests("POST /api/account/login"), []);
 });
 
-test("an offline draft restores its look, person and shot without logging in or generating", async (t) => {
+test("the flat garment view keeps garment editing and the same three trial modes", async (t) => {
   const ui = await launch(t, { connected: false });
-  await ui.click("wear:look1");
+  await ui.click("flat");
+  for (const action of ["mode:photo", "mode:replace", "mode:views", "try"])
+    assert.ok(ui.button(action));
+  await ui.click("manage:look0");
+  assert.match(ui.panel.innerHTML, /编辑服装/);
+  ui.fields["#asset-name"] = { value: "新裙子" };
+  ui.fields["#asset-text"] = { value: "棉麻面料" };
+  ui.fields.group = { value: "秋冬" };
+  await ui.click("asset:garment:look0");
+  assert.match(ui.stage.innerHTML, /新裙子/);
+  assert.match(ui.stage.innerHTML, /棉麻面料/);
+  assert.match(ui.stage.innerHTML, /初雪街角/);
+  assert.deepEqual(ui.requests("POST /api/catalog/update"), [
+    { id: "look0", name: "新裙子", text: "棉麻面料", group: "秋冬" },
+  ]);
+  assert.deepEqual(ui.submitted(), []);
+});
+
+test("selecting the same garment returns to the desk without copying past shot settings", async (t) => {
+  const ui = await launch(t);
   await ui.click("face:person1");
-  await ui.click("edit");
-  const params = ["自然站立", "初雪街角", "柔光写真", "全身"];
-  params.forEach((value, i) => { ui.fields["p" + i] = { value }; });
-  ui.fields.extra = { value: "浅色鞋" };
-  await ui.click("save");
-  await ui.click("wear:look0");
-  await ui.click("face:person0");
+  await ui.click("mode:views");
+  ui.server.photos.push({
+    id: "old", url: "/api/library/image/old", title: "旧作品", group: "新成片",
+    garmentId: "look1", personId: "person0", mode: "photo", ext: "png",
+    params: ["侧身", "街头", "棚拍", "半身"], extra: "旧要求",
+  });
   await ui.click("works");
-  await ui.click("worktab:搭配");
-  assert.match(ui.stage.innerHTML, /羊毛衫 × 模特乙/);
-  await ui.click("load:0");
-  await ui.click("edit");
-  assert.match(ui.stage.innerHTML, /浅色鞋/);
-  assert.match(ui.stage.innerHTML, /初雪街角[^>]+selected/);
-  await ui.click("works");
-  await ui.click("worktab:搭配");
-  await ui.click("unsave:0");
-  assert.ok(!ui.button("load:0"));
-  assert.deepEqual(ui.calls.filter(c => c.name.startsWith("POST ")), []);
+  const tabs = buttons(ui.stage.innerHTML).map((b) => b.dataset.do).filter((a) => a.startsWith("worktab:"));
+  assert.deepEqual(tabs, ["worktab:全部", "worktab:新成片", "worktab:收藏", "worktab:任务"]);
+  await ui.click("photo:old");
+  await ui.click("same-outfit:look1");
+  assert.ok(ui.button("try"));
+  assert.match(ui.stage.innerHTML, /羊毛衫/);
+  assert.deepEqual(ui.submitted(), []);
+  await ui.click("try");
+  assert.match(ui.panel.innerHTML, /新拍写真/);
+  assert.match(ui.panel.innerHTML, /模特乙/);
+  assert.doesNotMatch(ui.panel.innerHTML, /侧身|旧要求/);
+  await ui.click("confirm");
+  const [body] = ui.submitted();
+  assert.equal(body.garmentId, "look1");
+  assert.equal(body.personId, "person1");
+  assert.equal(body.mode, "photo");
+  assert.deepEqual(body.params, ["自然站立", "落地窗边", "自然手机感", "全身"]);
+  assert.equal(body.extra, "");
+  assert.deepEqual([...ui.storageKeys], ["yijian.studio.v3"]);
 });
 
 test("a fresh install guides import without fetching artwork or logging in", async (t) => {
@@ -342,4 +389,54 @@ test("a text model without a photo can be used in the studio without a broken im
   await ui.click("try");
   assert.match(ui.panel.innerHTML, /文字人物/);
   assert.deepEqual(ui.submitted(), []);
+});
+
+test("past failures stay in task history while a retry is running or complete", async (t) => {
+  const ui = await launch(t);
+  const item = { createdAt: new Date().toISOString(), title: "试穿单" };
+  ui.server.jobs.push({ ...item, id: "second", status: "running" },
+    { ...item, id: "first", status: "failed", error: "旧任务失败" });
+  await ui.click("works");
+  assert.match(ui.stage.innerHTML, /试穿中/);
+  assert.doesNotMatch(ui.stage.innerHTML, /旧任务失败/);
+  Object.assign(ui.server.jobs[0], { status: "succeeded", resultId: "image2" });
+  ui.server.photos.push({ id: "image2", url: "/api/library/image/image2", group: "新成片", title: "成片" });
+  await ui.tick();
+  assert.ok(ui.button("photo:image2"));
+  assert.doesNotMatch(ui.stage.innerHTML, /旧任务失败/);
+  await ui.click("worktab:任务");
+  assert.match(ui.stage.innerHTML, /旧任务失败/);
+  assert.match(ui.stage.innerHTML, /已完成/);
+});
+
+test("previewing a photo preset does not change either reference or submit a job", async (t) => {
+  const presets = JSON.parse(read("photo_presets.json"));
+  const ui = await launch(t, { inventory: {...catalog, presets} });
+  await ui.click("face:person1");
+  await ui.click("presets");
+  for (const shot of presets) {
+    await ui.click("preview-preset:" + shot.id);
+    for (const value of Object.values(shot.dimensions)) assert.ok(ui.panel.innerHTML.includes(value));
+  }
+  await ui.click("close");
+  assert.match(ui.stage.innerHTML, /窗边随拍/);
+  const chosen = presets.at(-1);
+  await ui.click("presets");
+  await ui.click("preview-preset:" + chosen.id);
+  await ui.click("use-preset:" + chosen.id);
+  await ui.click("mode:replace");
+  assert.ok(!ui.button("presets"));
+  await ui.click("mode:views");
+  assert.ok(!ui.button("presets"));
+  await ui.click("mode:photo");
+  await ui.click("wear:look1");
+  await ui.click("try");
+  assert.ok(ui.panel.innerHTML.includes(chosen.name));
+  assert.deepEqual(ui.submitted(), []);
+  await ui.click("confirm");
+  const [body] = ui.submitted();
+  assert.equal(body.presetId, chosen.id);
+  assert.equal(body.garmentId, "look1");
+  assert.equal(body.personId, "person1");
+  assert.deepEqual(body.params, chosen.summary.split(" · "));
 });
