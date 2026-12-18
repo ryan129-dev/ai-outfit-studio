@@ -1,34 +1,32 @@
-# 衣见 · AI Outfit Studio
+# 衣见 · YIJIAN
 
-选一套衣服，用 AI 生成穿搭照。可以放自己的照片，也可以不放，先看看穿出来是什么样。
+衣见是一款开源的本地试穿工作台。选一套衣服，试穿台会带入服装图、服装描述、模特和拍摄方案。你可以直接试穿，也可以点「用这套混搭」调整姿势、场景、摄影风格和构图。
 
-在电脑上用，图片自动保存到“下载／衣见成片”。需要这台电脑的 Codex 已经用 ChatGPT 账号登录。
+## 让 Agent 安装
 
-## 最简单：让 Codex 帮你装
+把衣见安装包或源码目录交给电脑上的 Agent，发送下面这句话。
 
-把下面这段话发给电脑上的 Codex：
+> 请按照衣见目录里的 AGENTS.md 帮我安装并启动衣见，检查本机生图环境，打开试穿台。账号由我自己授权，先不用生图。
 
-> 帮我从 https://github.com/lzq976291321/ai-outfit-studio/releases/latest 下载 ai-outfit-studio.zip，解压到本机。先阅读包里的 AGENTS.md 和 README.md，检查环境并启动网页。已有目录不要覆盖，不要替我连接账号或生成。
+打开 [衣见](http://127.0.0.1:8765/) 后，点右上角「连接账号」→「用 ChatGPT 登录」。在系统浏览器完成授权，回到衣见看到「已连接」就能选款。已有可用授权时可直接使用。
 
-网页打开后，你自己点右上角“连接本机 ChatGPT”，选衣服，再点生成就行。
+首次打开时衣橱为空。在试穿台导入一套服装参考图，再添加有权使用的人像或用文字描述创建成年模特。选择「一键试穿」后核对搭配和数量，确认才会提交。进度和成片在「我的作品」里。
 
-## 想自己启动也可以
+## 自己启动
 
-1. [下载最新版 ZIP](https://github.com/lzq976291321/ai-outfit-studio/releases/latest/download/ai-outfit-studio.zip)，解压。
-2. 电脑需要 Python 3.10+、Node.js 20+ 和 curl，不用装项目依赖。
-3. 在解压后的文件夹打开终端，运行：
+衣见只需 Python 3.10+ 即可离线整理衣橱。生图使用 [Codex CLI](https://developers.openai.com/codex/cli/) 和用户本人的 ChatGPT 账号。可直接使用已安装的 CLI 0.172.0 或更新版本。没有 CLI 时，先准备 Node.js 22 和 npm，以下命令会按需安装官方 CLI 0.172.0 到用户目录。
 
 ```sh
-python3 -B start.py
+python3 -B start.py --install-codex --require-codex --check
+python3 -B start.py --background
 ```
 
-Windows 可以用 `py -3 start.py`。启动后打开 [本地页面](http://127.0.0.1:8765/)，再手动连接账号。端口被占用时，加上 `--port 8766` 换一个。
+Windows 可将 `python3` 换成 `py -3`。以后只运行第二条即可，macOS 也可以用 `./启动衣见.sh`。若要在终端前台运行，使用 `python3 -B start.py`，按 Ctrl+C 停止。服务只监听本机 8765 端口。
 
-## 用之前知道这几件事
+## 账号和文件
 
-- 可以一次选多套，也能换姿势和摄影风格，每套生成一张。
-- 图片会交给 ChatGPT 处理，使用你的账号额度；不是离线生图。
-- 清单和设置刷新就清空，已经保存到电脑的成片不会丢。
-- 目前主要给电脑用，手机不能独立连接。导入图片不会自动拆衣服，也没有社区或商城。
+- 衣见能单独运行，无需安装创作工作台、混搭或其他项目。无需填写 API Key。账号授权由官方 CLI 在独立目录管理，详见 [Codex 身份验证](https://developers.openai.com/codex/auth/)。
+- 整理衣橱和保存搭配不消耗生图额度。确认生成后，所选参考图和拍摄要求会通过 Codex 发给 OpenAI。图像权限、可用额度、使用限制和费用取决于本人账号。
+- 衣橱、作品和任务保存在本项目的 `data/`。升级前备份这个目录，保留图片和同名说明文件。请勿把用过的项目目录整体发送给别人。
 
-更多操作和开发检查见[使用说明](docs/usage.md)，素材来源与许可见[这里](THIRD_PARTY_NOTICES.md)。
+更多说明见 [使用与恢复](docs/usage.md)、[素材与依赖](THIRD_PARTY_NOTICES.md) 和 [MIT 许可](LICENSE)。

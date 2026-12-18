@@ -15,6 +15,12 @@ jobs:
           python-version: '3.12'
       - run: python3 -B start.py --check
       - run: node scripts/check-frontend.mjs
-      - run: python3 -B -m unittest test_output_save.py test_photography_styles.py test_request_outcomes.py
+      - run: python3 -B -m unittest discover
         working-directory: prototype
-      - run: python3 -B scripts/check-release.py
+      - run: python3 -B scripts/package.py
+      - run: python3 -B scripts/check-release.py dist/ai-outfit-studio.zip
+      - name: Check standalone install
+        run: |
+          python3 -m zipfile -e dist/ai-outfit-studio.zip "$RUNNER_TEMP/yijian"
+          cd "$RUNNER_TEMP/yijian/ai-outfit-studio"
+          python3 -B start.py --check

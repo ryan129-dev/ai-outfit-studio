@@ -6,3 +6,23 @@ dist/
 .DS_Store
 auth.json
 .codex/
+
+# 本机图库、提示词、收藏和运行日志
+/data/
+*.log
+
+# 个人与示例素材只保留在本机
+/prototype/starter/
+/资产/
+/导出/
+*.sqlite*
+*.db
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.heic
+*.mp4
+*.mov
+*.zip

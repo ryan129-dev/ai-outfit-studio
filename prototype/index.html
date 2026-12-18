@@ -2,22 +2,46 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width,initial-scale=1,viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
     <meta name="referrer" content="no-referrer" />
-    <title>衣见 · 本地试穿</title>
-    <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="/prototype/style.css" />
+    <title>衣见 · YIJIAN</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script defer src="/studio.js"></script>
   </head>
   <body>
-    <div id="app"></div>
-    <script defer src="/prototype/vendor/anime-4.5.0.min.js"></script>
-    <script defer src="/prototype/state.js"></script>
-    <script defer src="/prototype/save.js"></script>
-    <script defer src="/prototype/gallery.js"></script>
-    <script defer src="/prototype/app.js"></script>
-    <script defer src="/prototype/tasks.js"></script>
+    <div id="yi-local" lang="zh-CN" aria-label="衣见 · 独立试穿工作台">
+      <header class="mast">
+        <div class="logo" aria-label="衣见">
+          <svg viewBox="0 0 36 36" width="34" height="34" fill="none" aria-hidden="true">
+            <path fill="currentColor" d="M1 5h7.6l9.2 11.3L27 5H35L21.2 21.1V32h-6.9V21.1Z" />
+            <path fill="currentColor" d="m12.8 5 5 6.3L23 5Z" />
+          </svg>
+          <strong>衣见</strong><span>YIJIAN</span>
+        </div>
+        <nav aria-label="主导航">
+          <button data-do="desk" aria-current="page">试穿台</button>
+          <button data-do="models">我的模特</button>
+          <button data-do="works">我的作品</button>
+        </nav>
+        <button class="acc" data-do="account" aria-label="生成账号">
+          <span class="live"></span><span id="account-label">连接账号</span
+          ><svg
+            width="14"
+            height="14"
+            viewBox="0 0 16 16"
+            stroke="currentColor"
+            fill="none"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <path d="m4 6 4 4 4-4" />
+          </svg>
+        </button>
+      </header>
+      <div id="yi-stage"></div>
+      <div id="yi-msg" role="status" aria-live="polite" hidden></div>
+      <dialog id="panel"></dialog>
+    </div>
   </body>
 </html>
